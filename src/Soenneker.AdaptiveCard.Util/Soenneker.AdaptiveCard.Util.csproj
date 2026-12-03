@@ -48,8 +48,8 @@
 
     <ItemGroup>
         <PackageReference Include="AdaptiveCards" Version="3.1.0" />
-        <PackageReference Include="Soenneker.Extensions.DateTimeOffsets" Version="11.0.227" />
-        <PackageReference Include="Soenneker.Utils.Environment" Version="11.0.819" />
+        <PackageReference Include="Soenneker.Extensions.DateTimeOffsets" Version="11.0.228" />
+        <PackageReference Include="Soenneker.Utils.Environment" Version="11.0.820" />
         <PackageReference Include="Soenneker.Utils.TimeZones" Version="11.0.785" />
     </ItemGroup>
     <ItemGroup>
