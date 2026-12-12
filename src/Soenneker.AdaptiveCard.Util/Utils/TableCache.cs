@@ -15,17 +15,17 @@ internal static class TableCache<[DynamicallyAccessedMembers(DynamicallyAccessed
 
     private static TableMeta<T> Create()
     {
-        // You could optionally filter out indexers and non-readable props; keeping simple + safe.
         PropertyInfo[] props = typeof(T).GetProperties(BindingFlags.Instance | BindingFlags.Public);
 
+        props = Array.FindAll(props, static p => p.GetMethod is { IsPublic: true } && p.GetIndexParameters().Length == 0
+            && !p.PropertyType.IsByRef && !p.PropertyType.IsByRefLike && !p.PropertyType.IsPointer && !p.PropertyType.IsFunctionPointer);
+
+        ParameterExpression param = Expression.Parameter(typeof(T), "x");
         var getters = new Func<T, object?>[props.Length];
 
         for (int i = 0; i < props.Length; i++)
         {
             PropertyInfo p = props[i];
-
-            // Build: (T x) => (object?)x.Prop
-            ParameterExpression param = Expression.Parameter(typeof(T), "x");
             MemberExpression propAccess = Expression.Property(param, p);
 
             UnaryExpression box = Expression.Convert(propAccess, typeof(object));

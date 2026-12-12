@@ -62,7 +62,9 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
     {
         AdaptiveCards.AdaptiveCard card = CreateCard();
 
-        if (items.Count > 0)
+        if (items.Count == 0)
+            AddHeader(card, title, summary);
+        else
         {
             TableMeta<T> meta = TableCache<T>.Meta;
             AddTableHeader(card, title, summary, meta.Properties);
@@ -131,17 +133,18 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
         if (facts is null || facts.Count == 0)
             return;
 
-        var factSet = new AdaptiveFactSet();
+        AdaptiveFactSet? factSet = null;
 
         foreach (KeyValuePair<string, string?> kvp in facts)
         {
             string? value = kvp.Value;
 
             if (!value.IsNullOrEmpty())
-                factSet.Facts.Add(new AdaptiveFact(kvp.Key, value));
+                (factSet ??= new AdaptiveFactSet()).Facts.Add(new AdaptiveFact(kvp.Key, value));
         }
 
-        card.Body.Add(factSet);
+        if (factSet is not null)
+            card.Body.Add(factSet);
     }
 
     private void AddTextBlock(AdaptiveCards.AdaptiveCard card, string? content)
@@ -173,7 +176,13 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
             }
 
             if (tooBig)
-                content = content[..Math.Min(_truncateChars, len)];
+            {
+                int length = _truncateChars;
+                if (char.IsHighSurrogate(content[length - 1]) && char.IsLowSurrogate(content[length]))
+                    length--;
+
+                content = content[..length];
+            }
         }
 
         card.Body.Add(new AdaptiveTextBlock
