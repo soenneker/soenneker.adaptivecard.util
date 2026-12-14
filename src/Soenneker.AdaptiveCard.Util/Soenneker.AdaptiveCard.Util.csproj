@@ -48,9 +48,9 @@
 
     <ItemGroup>
         <PackageReference Include="AdaptiveCards" Version="3.1.0" />
-        <PackageReference Include="Soenneker.Extensions.DateTimeOffsets" Version="11.0.242" />
-        <PackageReference Include="Soenneker.Utils.Environment" Version="11.0.835" />
-        <PackageReference Include="Soenneker.Utils.TimeZones" Version="11.0.788" />
+        <PackageReference Include="Soenneker.Extensions.DateTimeOffsets" Version="11.0.244" />
+        <PackageReference Include="Soenneker.Utils.Environment" Version="11.0.837" />
+        <PackageReference Include="Soenneker.Utils.TimeZones" Version="11.0.789" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
