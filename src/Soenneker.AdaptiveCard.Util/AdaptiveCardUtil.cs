@@ -69,13 +69,14 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
             TableMeta<T> meta = TableCache<T>.Meta;
             AddTableHeader(card, title, summary, meta.Properties);
 
-            // Prefer for-loop over foreach to avoid enumerator overhead (small, but free).
+            card.Body.EnsureCapacity(card.Body.Count + items.Count + 4);
+            Func<T, object?>[] getters = meta.Getters;
             for (int i = 0; i < items.Count; i++)
             {
                 T item = items[i];
                 var row = new AdaptiveColumnSet();
 
-                Func<T, object?>[] getters = meta.Getters;
+                row.Columns.EnsureCapacity(getters.Length);
 
                 for (int p = 0; p < getters.Length; p++)
                 {
@@ -199,6 +200,7 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
 
         var headerRow = new AdaptiveColumnSet { Spacing = AdaptiveSpacing.ExtraLarge };
 
+        headerRow.Columns.EnsureCapacity(properties.Length);
         for (int i = 0; i < properties.Length; i++)
         {
             PropertyInfo prop = properties[i];

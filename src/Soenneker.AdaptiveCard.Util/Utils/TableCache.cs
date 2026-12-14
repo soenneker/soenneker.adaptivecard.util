@@ -28,7 +28,10 @@ internal static class TableCache<[DynamicallyAccessedMembers(DynamicallyAccessed
             PropertyInfo p = props[i];
             MemberExpression propAccess = Expression.Property(param, p);
 
-            UnaryExpression box = Expression.Convert(propAccess, typeof(object));
+            // Format value types before returning through the object delegate to avoid boxing each cell.
+            Expression box = p.PropertyType.IsValueType
+                ? Expression.Call(propAccess, typeof(object).GetMethod(nameof(ToString))!)
+                : propAccess;
             getters[i] = Expression.Lambda<Func<T, object?>>(box, param)
                                    .Compile();
         }
