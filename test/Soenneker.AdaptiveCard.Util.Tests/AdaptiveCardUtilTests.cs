@@ -16,6 +16,24 @@ public class AdaptiveCardUtilTests : HostedUnitTest
     }
 
     [Test]
+    public void Null_rows_with_constant_getters_still_throw()
+    {
+        System.Action build = () => _util.BuildTable("Items", new List<ConstantRow> { null! });
+        build.Should().ThrowExactly<System.NullReferenceException>();
+    }
+
+    [Test]
+    public void Table_formats_value_properties_and_nulls()
+    {
+        var card = _util.BuildTable("Items", new List<ConstantRow> { new() });
+        var row = (AdaptiveCards.AdaptiveColumnSet)card.Body[2];
+        ((AdaptiveCards.AdaptiveTextBlock)row.Columns[0].Items[0]).Text.Should().Be("42");
+        ((AdaptiveCards.AdaptiveTextBlock)row.Columns[1].Items[0]).Text.Should().BeEmpty();
+        ((AdaptiveCards.AdaptiveTextBlock)row.Columns[2].Items[0]).Text.Should().BeEmpty();
+        ((AdaptiveCards.AdaptiveTextBlock)row.Columns[3].Items[0]).Text.Should().Be("True");
+    }
+
+    [Test]
     public void Indexed_properties_are_excluded_from_tables()
     {
         var card = _util.BuildTable("Items", new List<List<int>> { new() { 1, 2 } });

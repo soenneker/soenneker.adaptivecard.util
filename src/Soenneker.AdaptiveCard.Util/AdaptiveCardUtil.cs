@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
-using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using AdaptiveCards;
 using Microsoft.Extensions.Configuration;
@@ -23,6 +23,7 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
     // Cache these; reading config repeatedly is extra work and can allocate depending on providers.
     private readonly string? _environment;
     private readonly string? _projectName;
+    private readonly int _footerSize;
 
     private const int _maxErrorBytes = 27 * 1024;
     private const int _truncateChars = 5000;
@@ -38,6 +39,7 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
         _logger = logger;
         _environment = config.GetValue<string>("Environment");
         _projectName = config.GetValue<string>("ProjectName");
+        _footerSize = 2 + (string.IsNullOrEmpty(_environment) ? 0 : 1) + (string.IsNullOrEmpty(_projectName) ? 0 : 1);
     }
 
     public AdaptiveCards.AdaptiveCard Build(string title, string? summary = null, Dictionary<string, string?>? facts = null, Exception? exception = null,
@@ -45,6 +47,8 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
     {
         AdaptiveCards.AdaptiveCard card = CreateCard();
 
+        card.Body.EnsureCapacity(1 + _footerSize + (summary.IsNullOrEmpty() ? 0 : 1) + (facts is { Count: > 0 } ? 1 : 0)
+            + (exception is null ? 0 : 1) + (additionalBody.IsNullOrEmpty() ? 0 : 1));
         AddHeader(card, title, summary);
         AddFacts(card, facts);
 
@@ -67,29 +71,27 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
         else
         {
             TableMeta<T> meta = TableCache<T>.Meta;
-            AddTableHeader(card, title, summary, meta.Properties);
+            card.Body.EnsureCapacity(items.Count + _footerSize + (summary.IsNullOrEmpty() ? 2 : 3));
+            AddTableHeader(card, title, summary, meta.Names);
 
-            card.Body.EnsureCapacity(card.Body.Count + items.Count + 4);
             Func<T, object?>[] getters = meta.Getters;
             for (int i = 0; i < items.Count; i++)
             {
                 T item = items[i];
+                // A nonvirtual open delegate can otherwise run a constant getter on a null row.
+                if (!typeof(T).IsValueType && item is null && getters.Length != 0)
+                    throw new NullReferenceException();
+
                 var row = new AdaptiveColumnSet();
 
-                row.Columns.EnsureCapacity(getters.Length);
+                row.Columns.Capacity = getters.Length;
 
                 for (int p = 0; p < getters.Length; p++)
                 {
                     object? raw = getters[p](item);
-                    string value = raw?.ToString() ?? string.Empty;
+                    string value = raw as string ?? raw?.ToString() ?? string.Empty;
 
-                    row.Columns.Add(new AdaptiveColumn
-                    {
-                        Items =
-                        [
-                            new AdaptiveTextBlock(value) { Wrap = true }
-                        ]
-                    });
+                    row.Columns.Add(CreateColumn(value, false));
                 }
 
                 card.Body.Add(row);
@@ -140,8 +142,15 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
         {
             string? value = kvp.Value;
 
-            if (!value.IsNullOrEmpty())
-                (factSet ??= new AdaptiveFactSet()).Facts.Add(new AdaptiveFact(kvp.Key, value));
+            if (value.IsNullOrEmpty())
+                continue;
+
+            if (factSet is null)
+            {
+                factSet = new AdaptiveFactSet();
+                factSet.Facts.EnsureCapacity(facts.Count);
+            }
+            factSet.Facts.Add(new AdaptiveFact(kvp.Key, value));
         }
 
         if (factSet is not null)
@@ -154,9 +163,9 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
             return;
 
         // Fast paths to avoid GetByteCount() in the common case.
-        // Worst-case UTF-8 is 4 bytes per char. If we're under maxBytes/4, we are definitely safe.
+        // A surrogate pair encodes to four bytes across two UTF-16 code units.
         int len = content.Length;
-        if (len > (_maxErrorBytes / 4))
+        if (len > (_maxErrorBytes / 3))
         {
             // If length alone already exceeds max bytes, it must be too big (UTF8 bytes >= chars).
             bool tooBig = len > _maxErrorBytes;
@@ -194,31 +203,32 @@ public sealed class AdaptiveCardUtil : IAdaptiveCardUtil
         });
     }
 
-    private static void AddTableHeader(AdaptiveCards.AdaptiveCard card, string title, string? summary, PropertyInfo[] properties)
+    private static void AddTableHeader(AdaptiveCards.AdaptiveCard card, string title, string? summary, string[] names)
     {
         AddHeader(card, title, summary);
 
         var headerRow = new AdaptiveColumnSet { Spacing = AdaptiveSpacing.ExtraLarge };
 
-        headerRow.Columns.EnsureCapacity(properties.Length);
-        for (int i = 0; i < properties.Length; i++)
+        headerRow.Columns.Capacity = names.Length;
+        for (int i = 0; i < names.Length; i++)
         {
-            PropertyInfo prop = properties[i];
 
-            headerRow.Columns.Add(new AdaptiveColumn
-            {
-                Items =
-                [
-                    new AdaptiveTextBlock(prop.Name)
-                    {
-                        Wrap = true,
-                        Weight = AdaptiveTextWeight.Bolder
-                    }
-                ]
-            });
+            headerRow.Columns.Add(CreateColumn(names[i], true));
         }
 
         card.Body.Add(headerRow);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static AdaptiveColumn CreateColumn(string text, bool header)
+    {
+        var column = new AdaptiveColumn();
+        column.Items.Capacity = 1;
+        var block = new AdaptiveTextBlock(text) { Wrap = true };
+        if (header)
+            block.Weight = AdaptiveTextWeight.Bolder;
+        column.Items.Add(block);
+        return column;
     }
 
     private void AddFooter(AdaptiveCards.AdaptiveCard card)
