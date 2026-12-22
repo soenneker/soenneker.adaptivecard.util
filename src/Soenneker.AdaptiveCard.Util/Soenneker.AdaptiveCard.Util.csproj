@@ -50,7 +50,7 @@
         <PackageReference Include="AdaptiveCards" Version="3.1.0" />
         <PackageReference Include="Soenneker.Extensions.DateTimeOffsets" Version="11.0.256" />
         <PackageReference Include="Soenneker.Utils.Environment" Version="11.0.846" />
-        <PackageReference Include="Soenneker.Utils.TimeZones" Version="11.0.791" />
+        <PackageReference Include="Soenneker.Utils.TimeZones" Version="11.0.792" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
